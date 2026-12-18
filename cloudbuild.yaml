@@ -1,0 +1,45 @@
+steps:
+  # 1. Compilar imagen Docker dentro del Private Pool
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - '${_LOCATION}-docker.pkg.dev/$PROJECT_ID/${_REPO_NAME}/my-app:$COMMIT_SHA'
+      - '-t'
+      - '${_LOCATION}-docker.pkg.dev/$PROJECT_ID/${_REPO_NAME}/my-app:latest'
+      - '.'
+
+  # 2. Publicar la imagen a Artifact Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - '--all-tags'
+      - '${_LOCATION}-docker.pkg.dev/$PROJECT_ID/${_REPO_NAME}/my-app'
+
+  # 3. Desplegar el contenedor en Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - 'my-serverless-service'
+      - '--image'
+      - '${_LOCATION}-docker.pkg.dev/$PROJECT_ID/${_REPO_NAME}/my-app:$COMMIT_SHA'
+      - '--region'
+      - '${_LOCATION}'
+      - '--platform'
+      - 'managed'
+      - '--allow-unauthenticated'
+
+# CONFIGURACIÓN DEL PRIVATE POOL
+options:
+  pool:
+    name: 'projects/$PROJECT_ID/locations/${_LOCATION}/workerPools/${_POOL_NAME}'
+
+substitutions:
+  _LOCATION: 'us-central1'
+  _REPO_NAME: 'app-repo'
+  _POOL_NAME: 'secure-build-pool'
+
+images:
+  - '${_LOCATION}-docker.pkg.dev/$PROJECT_ID/${_REPO_NAME}/my-app:$COMMIT_SHA'
